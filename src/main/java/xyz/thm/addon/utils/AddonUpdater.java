@@ -67,6 +67,7 @@ public final class AddonUpdater {
     private static Path pendingJar;
     private static Path installedJar;
     private static boolean prompted;
+    private static boolean startupCheckStarted;
 
     public record Entry(THMSystem.UpdateChannel channel, String branch, String version, String commit,
                         String title, String notes, String minecraft, String url, String sha256) {}
@@ -126,6 +127,10 @@ public final class AddonUpdater {
     }
 
     public static void promptOnTitle(Minecraft mc) {
+        if (!startupCheckStarted && mc.gui.screen() instanceof TitleScreen && THMSystem.get() != null) {
+            startupCheckStarted = true;
+            checkOnStartup();
+        }
         if (!restartRequired || prompted || !(mc.gui.screen() instanceof TitleScreen title)) return;
         prompted = true;
         String action = restartButtonLabel();
