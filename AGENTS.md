@@ -152,6 +152,8 @@ addon-specific settings screen — don't confuse the two when adding a new modul
 
 **Highway restock inventory:** `Manage-hotbar` defaults to supply slots 5-9 and uses active Hotbar Manager assignments when available. Hotbar Manager pauses during builder-owned restocks. Trash limits include hotbar stacks. Offhand refills preserve reserved hotbar slots. Keep the EChest reserve outside the hand used for packet-only replacement. Container targets round standing Y like the blockade iterators; single EChests need a clear lid.
 
+**Highway shulker recovery:** `ShulkerRecovery` watches the restock shulker and, once its block is gone, holds every builder state until the item is back and the player stands where it broke it. Do not add per-break-site pickup checks.
+
 **Highway restock stalls:** MineEnderChests clears obstructions and honors sign protection. Prioritize queued pickaxe restock before retrying the obstruction. ThrowOutTrash times out after repeated attempts without progress. Its drops stay within the PaketLimiter click budget; a cancelled drop empties only the client slot. `fast-restock` ends the post-drop wait only after thrown items were seen and have left the blockade area; otherwise thrown trash lands inside and is picked up again. It also lets `tickDrivingTrash` throw trash backwards while building, so ThrowOutTrash hands back at once when none is left. Loose paving blocks, food and ender chests are never thrown while driving; dug filler (`HighwayMaterials.DIGGING`) is trash even when it is in `blocks-to-place`. While digging, `isUnneededPaving` makes loose paving blocks trash too, even protected ones, but shulkers with them stay. Pick drops with `findTrashDropSlot`, which spares the kept filler stack. It also shortens the blockade teardown wait to 4 ticks. 6b6t main breaks at most one ender chest per tick, so more echest cycles per tick only waste placements. With a full inventory, mining drops trash first and ends early once none is left. A supply stack held with a full inventory takes a reserved hotbar slot, then replaces trash, then the smallest paving stack.
 
 **Highway offhand build:** Disable silent hotbar swaps while `offhand-build` is on, including main-hand fallbacks and ender chest rebreaks. A usable offhand stack replaces a latched hotbar placement slot. Paving continues while KillAura fights if the active row needs no mining. Top-ups never leave a cursor remainder; that blocks later top-ups. After ender chest mining, offhand paving waits one round trip: the server may still hold chests there and would pave with them.
@@ -212,7 +214,7 @@ Official Nether rings and diamonds use authenticated status checkpoints, without
 
 **Highway finish update:** `FinishUpdate` outlives the module on the event bus: it waits for the
 KitBot window, sends the update, then runs the disconnect of an automatic stop. Finish and
-periodic updates have no off switch; keep the interval outside `sgKitBotIntegration`, which Novices lose. Automatic updates send `$update <home> auto`.
+periodic updates each have a toggle; keep them and the interval outside `sgKitBotIntegration`, which Novices lose. Automatic updates send `$update <home> auto`.
 
 **Highway Coordinator:** KitBot picks and reserves the road (`$goto free`/`dugfree`); the addon only
 reads the home from its reply. `HighwayTraveler.startTrip`/`endTrip` borrow and restore the user's settings.
