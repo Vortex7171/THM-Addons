@@ -897,43 +897,17 @@ public class HighwayBuilderTHM extends Module {
         .build()
     );
 
-    private final Setting<Boolean> kitbotAutomaticUpdates = sgStatistics.add(new BoolSetting.Builder()
-        .name("automatic-kitbot-updates")
-        .description("Periodically sends KitBot1 $update while HighwayBuilder is active.")
-        .defaultValue(true)
-        .onChanged(enabled -> {
-            this.kitbotPeriodicUpdatePending = false;
-            if (enabled && isActive()) {
-                this.kitbotPeriodicUpdateNextAtMs = System.currentTimeMillis() + kitbotPeriodicUpdateIntervalMs();
-            } else if (!enabled) {
-                this.kitbotPeriodicUpdateNextAtMs = 0L;
-            }
-        })
-        .build()
-    );
-
     private final Setting<Integer> kitbotUpdateIntervalMinutes = sgStatistics.add(new IntSetting.Builder()
         .name("update-interval-minutes")
         .description("Minutes between automatic KitBot1 updates.")
         .defaultValue(30)
         .range(30, 60)
         .sliderRange(30, 60)
-        .visible(kitbotAutomaticUpdates::get)
         .onChanged(value -> {
             // Restart the countdown so a changed interval takes effect right away.
-            if (isActive() && kitbotAutomaticUpdates.get() && !this.kitbotPeriodicUpdatePending) {
+            if (isActive() && !this.kitbotPeriodicUpdatePending) {
                 this.kitbotPeriodicUpdateNextAtMs = System.currentTimeMillis() + value * 60_000L;
             }
-        })
-        .build()
-    );
-
-    private final Setting<Boolean> kitbotUpdateOnFinish = sgStatistics.add(new BoolSetting.Builder()
-        .name("kitbot-update-on-finish")
-        .description("Sends a final KitBot1 $update when HighwayBuilder stops on a supported main highway.")
-        .defaultValue(true)
-        .onChanged(enabled -> {
-            if (!enabled) cancelFinishUpdate();
         })
         .build()
     );
@@ -3455,16 +3429,11 @@ public class HighwayBuilderTHM extends Module {
         kitbotPeriodicUpdatePending = false;
         // Keep the countdown across relogs (backup-server kicks re-run onActivate); only a long break starts it fresh.
         long nowMs = System.currentTimeMillis();
-        if (kitbotAutomaticUpdates.get()) {
-            if (kitbotPeriodicUpdateNextAtMs == 0L || nowMs - kitbotLastActiveAtMs > KITBOT_PERIODIC_UPDATE_FRESH_AFTER_MS) {
-                kitbotPeriodicUpdateNextAtMs = nowMs + kitbotPeriodicUpdateIntervalMs();
-            }
-            if (canRequestDetectedUpdate()) {
-                info("Next KitBot1 $update in %d min.", Math.max(0L, (kitbotPeriodicUpdateNextAtMs - nowMs) / 60_000L));
-            }
-        } else {
-            kitbotPeriodicUpdatePending = false;
-            kitbotPeriodicUpdateNextAtMs = 0L;
+        if (kitbotPeriodicUpdateNextAtMs == 0L || nowMs - kitbotLastActiveAtMs > KITBOT_PERIODIC_UPDATE_FRESH_AFTER_MS) {
+            kitbotPeriodicUpdateNextAtMs = nowMs + kitbotPeriodicUpdateIntervalMs();
+        }
+        if (canRequestDetectedUpdate()) {
+            info("Next KitBot1 $update in %d min.", Math.max(0L, (kitbotPeriodicUpdateNextAtMs - nowMs) / 60_000L));
         }
         forwardSchedulerDebugFileErrorLogged = false;
         resetAdaptivePlacement();
@@ -3663,7 +3632,7 @@ public class HighwayBuilderTHM extends Module {
         if (!isReconnectFailureDeactivate && terminalReason == null) {
             if (!currentLoopRoute().isEmpty()) {
                 if (sendStatusLog(true)) info("Sent final map progress to KitBot1.");
-            } else if (kitbotUpdateOnFinish.get() && blocksPlaced + blocksBroken > 0 && isOnKitbotUpdateHighway()) {
+            } else if (blocksPlaced + blocksBroken > 0 && isOnKitbotUpdateHighway()) {
                 startFinishUpdate();
             }
         }
@@ -3672,7 +3641,6 @@ public class HighwayBuilderTHM extends Module {
     }
 
     private void startFinishUpdate() {
-        if (!kitbotUpdateOnFinish.get() || mc.player == null || mc.level == null) return;
         String home = directionToKitbotCommand(dir);
         if (home == null || Math.hypot(mc.player.getX(), mc.player.getZ()) < 10_000) return;
         finishUpdate = new FinishUpdate(home);
@@ -4061,7 +4029,7 @@ public class HighwayBuilderTHM extends Module {
     }
 
     private void tickKitbotPeriodicUpdate() {
-        if (mc.level == null || dir == null || !kitbotAutomaticUpdates.get()) return;
+        if (mc.level == null || dir == null) return;
 
         if (kitbotPeriodicUpdateActive) return;
 
